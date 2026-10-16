@@ -91,6 +91,7 @@ if (process.env.OUT) {
     console.log(`  전기로 읽은 미정산 ${again?.rows.length}건 (원래 ${result.unsettled.length}), 이력 ${again?.history.length}행, 라벨 "${again?.label}"`);
     console.log(`  총괄표 C/D: ${f(again?.summary?.C ?? null)} / ${f(again?.summary?.D ?? null)}`);
     console.log(`  연구비: ${JSON.stringify(again?.research)}  등록센터 ${again?.centers?.size}  조정 ${again?.adjustments.length}건`);
+    console.log(`  버전 ${again?.version}  기준 설정 ${JSON.stringify(again?.settings)}`);
     const sumL = (again?.rows ?? []).reduce((s, r) => s + r.L, 0);
     console.log(`  선수수탁사업비 합계 일치: ${sumL === result.totals.unsettled.L}`);
   });

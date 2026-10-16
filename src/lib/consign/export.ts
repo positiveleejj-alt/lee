@@ -1,7 +1,9 @@
 import ExcelJS from "exceljs";
 import type { AmountCol, Inputs, LedgerRow, Result, GlGroup } from "./types";
 import { ADJUSTABLE_LABEL } from "./types";
+import { settingsToRows } from "./settings";
 import { sum } from "./util";
+import { CONSIGN_VERSION } from "./version";
 
 const NUM = "#,##0;[Red]-#,##0";
 const FILL = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
@@ -302,6 +304,17 @@ export async function buildWorkbook(result: Result, inputs: Inputs): Promise<Arr
       ["구분", (a) => (a.kind === "rounding" ? "단수조정" : "수기수정")],
       ["메모", (a) => a.memo],
     ], options.adjustments);
+  }
+
+  /* 설정 — 기준 설정과 프로그램 버전. 다음 결산 때 전기 결과 파일로 올리면 그대로 이어진다 */
+  {
+    const ws = wb.addWorksheet("설정");
+    widths(ws, { A: 30, B: 50 });
+    table(ws, 1, [
+      ["항목", (r) => r[0]],
+      ["값", (r) => r[1]],
+    ], settingsToRows(options.settings, CONSIGN_VERSION));
+    ws.getCell("D2").value = "다음 결산 때 이 파일을 전기 결과 파일로 올리면 위 기준이 자동으로 적용됩니다.";
   }
 
   /* 등록된 예산관리센터 */

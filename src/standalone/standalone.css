@@ -1,0 +1,13 @@
+/* 단독 실행 HTML용 스타일 — 웹 앱과 같은 테마(base.css)에 필요한 클래스만 뽑는다 */
+@import "tailwindcss" source(none);
+@import "../app/base.css";
+
+@source "../app/(app)/consign";
+@source "../components/ui.tsx";
+@source "./main.tsx";
+
+/* 웹 앱의 next/font 대신 PC에 설치된 글꼴 (인터넷 없이 열기 위해) */
+:root {
+  --font-sans-kr: "Malgun Gothic", "맑은 고딕";
+  --font-geist-mono: Consolas, "D2Coding";
+}

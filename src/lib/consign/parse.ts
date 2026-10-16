@@ -16,6 +16,7 @@ import type {
   SettleRow,
 } from "./types";
 import { ADJUSTABLE_LABEL } from "./types";
+import { settingsFromGrid } from "./settings";
 import { code, commitment, date, keyOf, norm, num, uid } from "./util";
 
 export type Grid = Cell[][];
@@ -458,6 +459,8 @@ export function parsePrior(sheets: Sheets): Prior | null {
     }
   }
 
+  const saved = sheets["설정"] ? settingsFromGrid(sheets["설정"]) : undefined;
+
   return {
     label: labelMatch ? labelMatch[1] : "",
     rows,
@@ -467,6 +470,8 @@ export function parsePrior(sheets: Sheets): Prior | null {
     research,
     centers,
     adjustments,
+    settings: saved?.settings,
+    version: saved?.version,
   };
 }
 

@@ -16,6 +16,8 @@ import {
   type Settings,
 } from "@/lib/consign/types";
 import { num, uid } from "@/lib/consign/util";
+import { formatSubItems, parseList, parseSubItems } from "@/lib/consign/settings";
+import { CONSIGN_RELEASED, CONSIGN_VERSION, compareVersion } from "@/lib/consign/version";
 import { ResultTabs } from "./result-tabs";
 
 const SETTINGS_KEY = "consign-settings-v1";
@@ -34,28 +36,38 @@ export function periodLabelOf(end: string): string {
   return month === 12 ? `${m[1]}년말` : `${m[1]}년 ${month}월말`;
 }
 
-/* 기준 설정은 브라우저(localStorage)에만 저장 */
+/*
+ * 기준 설정: 메모리에 두고 가능하면 브라우저(localStorage)에도 저장한다.
+ * PC에 저장한 HTML 파일을 열면 저장소가 막힌 브라우저도 있어 메모리 값이 기준이다.
+ * 결과 엑셀 '설정' 시트에도 기록되어 다음 결산 때 전기 결과 파일로 다시 불러온다.
+ */
 const settingsListeners = new Set<() => void>();
+let settingsRaw: string | null = null;
+let settingsLoaded = false;
 function readSettingsRaw(): string | null {
-  try {
-    return localStorage.getItem(SETTINGS_KEY);
-  } catch {
-    return null;
+  if (!settingsLoaded) {
+    settingsLoaded = true;
+    try {
+      settingsRaw = localStorage.getItem(SETTINGS_KEY);
+    } catch {
+      settingsRaw = null;
+    }
   }
+  return settingsRaw;
 }
 function subscribeSettings(cb: () => void) {
   settingsListeners.add(cb);
-  window.addEventListener("storage", cb);
   return () => {
     settingsListeners.delete(cb);
-    window.removeEventListener("storage", cb);
   };
 }
 function writeSettings(s: Settings) {
+  settingsRaw = JSON.stringify(s);
+  settingsLoaded = true;
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+    localStorage.setItem(SETTINGS_KEY, settingsRaw);
   } catch {
-    /* 저장 불가 환경은 무시 */
+    /* 저장 불가 환경은 메모리 값만 쓴다 */
   }
   settingsListeners.forEach((cb) => cb());
 }
@@ -73,6 +85,7 @@ function useSettings(): Settings {
 export function ConsignClient() {
   const [files, setFiles] = useState<ParsedFile[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
+  const [fileNotes, setFileNotes] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -123,8 +136,20 @@ export function ConsignClient() {
         errs.push(`${f.name}: 파일을 읽지 못했습니다 (${e instanceof Error ? e.message : String(e)})`);
       }
     }
+    const notes: string[] = [];
+    const prior = parsed.find((p) => p.data.prior)?.data.prior;
+    if (prior?.version && compareVersion(prior.version, CONSIGN_VERSION) > 0) {
+      notes.push(
+        `전기 결과 파일이 이 프로그램(v${CONSIGN_VERSION})보다 새 버전(v${prior.version})으로 만들어졌습니다. 최신 HTML 파일을 받아서 쓰세요.`,
+      );
+    }
+    if (prior?.settings && Object.keys(prior.settings).length) {
+      writeSettings({ ...DEFAULT_SETTINGS, ...prior.settings });
+      notes.push("전기 결과 파일에 저장된 기준 설정(연구원 PIN, 정산 완료 예외 등)을 불러왔습니다.");
+    }
     setFiles((prev) => [...prev.filter((p) => !parsed.some((n) => n.name === p.name)), ...parsed]);
     setFileErrors(errs);
+    setFileNotes(notes);
     setLoading(false);
   }
 
@@ -156,6 +181,8 @@ export function ConsignClient() {
 
   return (
     <div className="space-y-5">
+      <Guide />
+
       {/* 1. 기간 */}
       <Card title="① 결산 기간">
         <div className="grid gap-3 p-4 sm:grid-cols-4">
@@ -186,7 +213,14 @@ export function ConsignClient() {
         title="② SAP 자료 올리기"
         actions={
           files.length > 0 && (
-            <button className="btn-secondary btn-sm" onClick={() => setFiles([])}>
+            <button
+              className="btn-secondary btn-sm"
+              onClick={() => {
+                setFiles([]);
+                setFileErrors([]);
+                setFileNotes([]);
+              }}
+            >
               모두 지우기
             </button>
           )
@@ -226,6 +260,11 @@ export function ConsignClient() {
           {fileErrors.map((e) => (
             <p key={e} className="mt-2 text-sm text-red-700">
               {e}
+            </p>
+          ))}
+          {fileNotes.map((n) => (
+            <p key={n} className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              {n}
             </p>
           ))}
 
@@ -320,7 +359,7 @@ export function ConsignClient() {
             ) : (
               <div className="space-y-2">
                 {errorFixes.map((f) => (
-                  <div key={f.id} className="grid grid-cols-[8rem_10rem_1fr_auto] gap-2">
+                  <div key={f.id} className="grid grid-cols-[10rem_12rem_1fr_auto] gap-2">
                     <select
                       className="input"
                       value={f.side}
@@ -515,9 +554,7 @@ function AdjustmentEditor({
 
 function SettingsCard({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
   const [open, setOpen] = useState(false);
-  const subText = Object.entries(settings.researchSubItems)
-    .map(([s, p]) => `${s}:${p}`)
-    .join(", ");
+  const subText = formatSubItems(settings.researchSubItems);
   return (
     <Card
       title="기준 설정"
@@ -534,7 +571,7 @@ function SettingsCard({ settings, onChange }: { settings: Settings; onChange: (s
             <input
               className="input"
               defaultValue={settings.researchPins.join(", ")}
-              onBlur={(e) => onChange({ ...settings, researchPins: e.target.value.split(/[,\s]+/).filter(Boolean) })}
+              onBlur={(e) => onChange({ ...settings, researchPins: parseList(e.target.value) })}
             />
           </div>
           <div>
@@ -542,17 +579,7 @@ function SettingsCard({ settings, onChange }: { settings: Settings; onChange: (s
             <input
               className="input"
               defaultValue={subText}
-              onBlur={(e) =>
-                onChange({
-                  ...settings,
-                  researchSubItems: Object.fromEntries(
-                    e.target.value
-                      .split(",")
-                      .map((x) => x.split(":").map((y) => y.trim()))
-                      .filter((x) => x[0] && x[1]),
-                  ),
-                })
-              }
+              onBlur={(e) => onChange({ ...settings, researchSubItems: parseSubItems(e.target.value) })}
             />
           </div>
           <div>
@@ -560,7 +587,7 @@ function SettingsCard({ settings, onChange }: { settings: Settings; onChange: (s
             <input
               className="input"
               defaultValue={settings.excludedWps.join(", ")}
-              onBlur={(e) => onChange({ ...settings, excludedWps: e.target.value.split(/[,\s]+/).filter(Boolean) })}
+              onBlur={(e) => onChange({ ...settings, excludedWps: parseList(e.target.value) })}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -589,5 +616,33 @@ function SettingsCard({ settings, onChange }: { settings: Settings; onChange: (s
         </p>
       )}
     </Card>
+  );
+}
+
+/** 처음 쓰는 사람을 위한 순서 안내 (결산이 1년에 몇 번뿐이라 매번 펼쳐 볼 수 있게) */
+function Guide() {
+  return (
+    <details className="card group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+        <span className="text-sm font-semibold text-slate-800">
+          사용 방법 <span className="font-normal text-slate-400 group-open:hidden">— 펼쳐 보기</span>
+        </span>
+        <span className="text-xs text-slate-400">
+          프로그램 v{CONSIGN_VERSION} · {CONSIGN_RELEASED}
+        </span>
+      </summary>
+      <ol className="list-decimal space-y-1.5 border-t border-slate-200 py-3 pr-4 pl-9 text-sm text-slate-700">
+        <li>결산 기간을 넣습니다. SAP 조회 기간(ZRCOCC0142 기간, ZRFIGL0058 조회년월)도 같은 기간으로 맞춥니다.</li>
+        <li>
+          SAP에서 아래 ②의 &lsquo;필요한 자료&rsquo;를 받아 <b>가공하지 않고 그대로</b> 올립니다. 지난 결산 때 이 화면에서 내려받은 결과 엑셀(또는 기존
+          정리 엑셀)을 &lsquo;전기 결과 파일&rsquo;로 함께 올립니다.
+        </li>
+        <li>④ 결과의 검증과 조치 목록을 확인합니다. SAP에서 조치(실적 배치, 예산관리센터 등록 등)를 했다면 해당 자료를 다시 받아 올립니다.</li>
+        <li>토지보상비 비과세처럼 판단이 필요한 금액은 ③ 수기 조정에 사유와 함께 입력합니다.</li>
+        <li>
+          엑셀을 내려받아 보관합니다. <b>이 파일이 다음 결산의 전기 결과 파일</b>이 되고, 수기 조정과 기준 설정도 함께 이어집니다.
+        </li>
+      </ol>
+    </details>
   );
 }

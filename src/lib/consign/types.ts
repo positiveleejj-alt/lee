@@ -214,6 +214,10 @@ export interface Prior {
   research: Record<string, number>;
   centers?: Set<string>;
   adjustments: Adjustment[];
+  /** 결과 엑셀 '설정' 시트의 기준 설정 (이 화면에서 만든 파일만) */
+  settings?: Partial<Settings>;
+  /** 결과 엑셀을 만든 프로그램 버전 */
+  version?: string;
 }
 
 export interface Inputs {
