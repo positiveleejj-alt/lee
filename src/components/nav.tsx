@@ -11,6 +11,7 @@ const SECTIONS: { title: string; items: { href: string; label: string }[] }[] = 
       { href: "/entries", label: "전표" },
       { href: "/allocation", label: "공통비 배부" },
       { href: "/periods", label: "회계기간 마감" },
+      { href: "/consign", label: "수탁사업비 정리" },
     ],
   },
   {
