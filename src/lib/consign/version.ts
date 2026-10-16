@@ -1,9 +1,9 @@
 /**
  * 수탁사업비 정리 프로그램 버전.
  * 결과 엑셀의 '설정' 시트에 기록되고, 전기 결과 파일을 올릴 때 지금 프로그램과 비교한다.
- * 계산 방식이나 결과 엑셀 형식이 바뀌면 올린다.
+ * 화면 기능, 계산 방식, 결과 엑셀 형식이 바뀌면 올린다.
  */
-export const CONSIGN_VERSION = "1.0.0";
+export const CONSIGN_VERSION = "1.1.0";
 export const CONSIGN_RELEASED = "2026-10-16";
 
 export const CONSIGN_TITLE = "수탁사업비 정리";

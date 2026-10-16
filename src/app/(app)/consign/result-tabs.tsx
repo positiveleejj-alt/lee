@@ -13,12 +13,12 @@ const Amt = ({ v, strong }: { v: number | null; strong?: boolean }) => (
 
 export function ResultTabs({ result, onAdjust }: { result: Result; onAdjust: (wp: string, cust: string) => void }) {
   const [tab, setTab] = useState<Tab>("요약");
-  const newCenters = result.centers.filter((c) => c.isNewCenter && !c.research && !c.excluded);
+  const newCenters = result.centers.filter((c) => c.isNewCenter && !c.excluded);
   const counts: Partial<Record<Tab, number>> = {
     "조치 목록": result.actions.length,
     "47↔142 차이": result.diffs.filter((d) => d.diff !== 0).length,
     "입금 검증": result.wpChecks.filter((w) => w.diff !== 0).length,
-    "신규 예산관리센터": newCenters.length,
+    "신규 예산관리센터": new Set(newCenters.map((c) => c.center)).size,
   };
 
   return (

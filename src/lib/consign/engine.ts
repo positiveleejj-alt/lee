@@ -416,7 +416,11 @@ export function compute(inputs: Inputs, options: Options): Result {
   for (const c of checks) c.ok = c.expected === c.actual;
 
   /* ── 11. 조치 목록 ─────────────────────────────────────── */
-  for (const c of centers.filter((x) => x.isNewCenter && !x.research && !x.excluded)) {
+  // 매뉴얼 1.다: 신규 예산관리센터 전체를 실적 배치 (정산 완료 예외 사업 제외, 센터당 한 번)
+  const batched = new Set<string>();
+  for (const c of centers.filter((x) => x.isNewCenter && !x.excluded)) {
+    if (batched.has(c.center)) continue;
+    batched.add(c.center);
     actions.push({
       category: "실적배치",
       tcode: "ZRFIGL0058B",

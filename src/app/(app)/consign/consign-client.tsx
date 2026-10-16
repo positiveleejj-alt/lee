@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Card, Alert } from "@/components/ui";
 import { fmtAmount } from "@/lib/format";
 import { KIND_LABEL, REQUIRED_KINDS, mergeInputs, parseWorkbook, type ParsedFile } from "@/lib/consign/parse";
@@ -11,14 +11,15 @@ import {
   type AdjustableCol,
   type Adjustment,
   type ErrorFix,
-  type FileKind,
   type Result,
   type Settings,
 } from "@/lib/consign/types";
 import { num, uid } from "@/lib/consign/util";
 import { formatSubItems, parseList, parseSubItems } from "@/lib/consign/settings";
 import { CONSIGN_RELEASED, CONSIGN_VERSION, compareVersion } from "@/lib/consign/version";
+import { Checklist } from "./checklist";
 import { ResultTabs } from "./result-tabs";
+import { useStored, writeStored } from "./stored";
 
 const SETTINGS_KEY = "consign-settings-v1";
 
@@ -36,43 +37,12 @@ export function periodLabelOf(end: string): string {
   return month === 12 ? `${m[1]}년말` : `${m[1]}년 ${month}월말`;
 }
 
-/*
- * 기준 설정: 메모리에 두고 가능하면 브라우저(localStorage)에도 저장한다.
- * PC에 저장한 HTML 파일을 열면 저장소가 막힌 브라우저도 있어 메모리 값이 기준이다.
- * 결과 엑셀 '설정' 시트에도 기록되어 다음 결산 때 전기 결과 파일로 다시 불러온다.
- */
-const settingsListeners = new Set<() => void>();
-let settingsRaw: string | null = null;
-let settingsLoaded = false;
-function readSettingsRaw(): string | null {
-  if (!settingsLoaded) {
-    settingsLoaded = true;
-    try {
-      settingsRaw = localStorage.getItem(SETTINGS_KEY);
-    } catch {
-      settingsRaw = null;
-    }
-  }
-  return settingsRaw;
-}
-function subscribeSettings(cb: () => void) {
-  settingsListeners.add(cb);
-  return () => {
-    settingsListeners.delete(cb);
-  };
-}
+/* 기준 설정: 브라우저에 기억하고, 결과 엑셀 '설정' 시트에도 기록되어 다음 결산 때 다시 불러온다 */
 function writeSettings(s: Settings) {
-  settingsRaw = JSON.stringify(s);
-  settingsLoaded = true;
-  try {
-    localStorage.setItem(SETTINGS_KEY, settingsRaw);
-  } catch {
-    /* 저장 불가 환경은 메모리 값만 쓴다 */
-  }
-  settingsListeners.forEach((cb) => cb());
+  writeStored(SETTINGS_KEY, JSON.stringify(s));
 }
 function useSettings(): Settings {
-  const raw = useSyncExternalStore(subscribeSettings, readSettingsRaw, () => null);
+  const raw = useStored(SETTINGS_KEY);
   return useMemo(() => {
     try {
       return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
@@ -103,6 +73,14 @@ export function ConsignClient() {
   const saveSettings = writeSettings;
 
   const { inputs, kinds } = useMemo(() => mergeInputs(files), [files]);
+  const centers = useMemo(() => [...new Set(inputs.reg.map((r) => r.center))], [inputs.reg]);
+  // 매뉴얼 1.나: 전기 자료와 비교한 신규 예산관리센터 (실적 배치 대상, 정산 완료 예외 사업 제외)
+  const newCenters = useMemo(() => {
+    const priorCenters = inputs.prior?.centers;
+    if (!priorCenters || !inputs.reg.length) return null;
+    const excluded = new Set(settings.excludedWps);
+    return [...new Set(inputs.reg.filter((r) => !priorCenters.has(r.center) && !excluded.has(r.wp)).map((r) => r.center))];
+  }, [inputs.reg, inputs.prior, settings.excludedWps]);
   const effLabel = label || periodLabelOf(periodEnd);
   const effPriorLabel = priorLabel || inputs.prior?.label || "";
 
@@ -268,47 +246,31 @@ export function ConsignClient() {
             </p>
           ))}
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <div>
-              <h3 className="mb-2 text-xs font-semibold text-slate-500">필요한 자료</h3>
-              <ul className="space-y-1 text-sm">
-                {(Object.keys(KIND_LABEL) as FileKind[]).map((k) => {
-                  const ok = kinds.has(k);
-                  const required = REQUIRED_KINDS.includes(k);
-                  return (
-                    <li key={k} className="flex items-center gap-2">
-                      <span className={ok ? "text-emerald-600" : required ? "text-slate-400" : "text-slate-300"}>{ok ? "✔" : "○"}</span>
-                      <span className={ok ? "text-slate-800" : "text-slate-500"}>{KIND_LABEL[k]}</span>
-                      {!required && <span className="badge bg-slate-100 text-slate-500">선택</span>}
-                    </li>
-                  );
-                })}
+          <div className="mt-4">
+            <Checklist files={files} periodEnd={periodEnd} centers={centers} newCenters={newCenters} />
+          </div>
+
+          {files.length > 0 && (
+            <div className="mt-4">
+              <h3 className="mb-2 text-xs font-semibold text-slate-500">올린 파일 ({files.length})</h3>
+              <ul className="grid gap-x-6 gap-y-1.5 text-sm lg:grid-cols-2">
+                {files.map((f) => (
+                  <li key={f.name} className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-slate-800">{f.name}</div>
+                      <div className="text-xs text-slate-500">
+                        {f.sheets.map((s) => `${KIND_LABEL[s.kind]} ${s.rows.toLocaleString()}행`).join(" · ")}
+                        {f.unknown.length > 0 && <span className="text-amber-600"> · 미확인 시트: {f.unknown.join(", ")}</span>}
+                      </div>
+                    </div>
+                    <button className="btn-secondary btn-sm shrink-0" onClick={() => setFiles((p) => p.filter((x) => x.name !== f.name))}>
+                      빼기
+                    </button>
+                  </li>
+                ))}
               </ul>
             </div>
-            <div>
-              <h3 className="mb-2 text-xs font-semibold text-slate-500">올린 파일</h3>
-              {files.length === 0 ? (
-                <p className="text-sm text-slate-400">아직 없습니다.</p>
-              ) : (
-                <ul className="space-y-1.5 text-sm">
-                  {files.map((f) => (
-                    <li key={f.name} className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-slate-800">{f.name}</div>
-                        <div className="text-xs text-slate-500">
-                          {f.sheets.map((s) => `${KIND_LABEL[s.kind]} ${s.rows.toLocaleString()}행`).join(" · ")}
-                          {f.unknown.length > 0 && <span className="text-amber-600"> · 미확인 시트: {f.unknown.join(", ")}</span>}
-                        </div>
-                      </div>
-                      <button className="btn-secondary btn-sm shrink-0" onClick={() => setFiles((p) => p.filter((x) => x.name !== f.name))}>
-                        빼기
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
+          )}
           {files.length > 0 && missing.length > 0 && (
             <div className="mt-4">
               <Alert kind="info">
@@ -634,8 +596,8 @@ function Guide() {
       <ol className="list-decimal space-y-1.5 border-t border-slate-200 py-3 pr-4 pl-9 text-sm text-slate-700">
         <li>결산 기간을 넣습니다. SAP 조회 기간(ZRCOCC0142 기간, ZRFIGL0058 조회년월)도 같은 기간으로 맞춥니다.</li>
         <li>
-          SAP에서 아래 ②의 &lsquo;필요한 자료&rsquo;를 받아 <b>가공하지 않고 그대로</b> 올립니다. 지난 결산 때 이 화면에서 내려받은 결과 엑셀(또는 기존
-          정리 엑셀)을 &lsquo;전기 결과 파일&rsquo;로 함께 올립니다.
+          ②의 <b>준비 체크리스트</b> 순서대로 SAP에서 자료를 받아 <b>가공하지 않고 그대로</b> 올립니다. 항목마다 &lsquo;받는 방법&rsquo;을 펼치면 SAP 메뉴
+          순서가 나오고, 받은 것은 체크해 두면 됩니다. 지난 결산 결과 엑셀(또는 기존 정리 엑셀)도 &lsquo;전기 결과 파일&rsquo;로 함께 올립니다.
         </li>
         <li>④ 결과의 검증과 조치 목록을 확인합니다. SAP에서 조치(실적 배치, 예산관리센터 등록 등)를 했다면 해당 자료를 다시 받아 올립니다.</li>
         <li>토지보상비 비과세처럼 판단이 필요한 금액은 ③ 수기 조정에 사유와 함께 입력합니다.</li>
