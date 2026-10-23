@@ -31,6 +31,13 @@ const SECTIONS: { title: string; items: { href: string; label: string }[] }[] = 
       { href: "/users", label: "사용자" },
     ],
   },
+  {
+    title: "외부 연계",
+    items: [
+      { href: "/law", label: "법령 검색" },
+      { href: "/alio", label: "알리오 채용정보" },
+    ],
+  },
 ];
 
 export function SideNav() {
