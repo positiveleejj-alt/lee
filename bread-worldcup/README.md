@@ -1,36 +1,27 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 빵 월드컵
 
-## Getting Started
+전국 빵집 64곳의 대표 빵으로 고르는 64강 이상형 월드컵. 혼자 즐기고, 결과(우승·준우승 빵)를 링크로 공유합니다. DB와 로그인은 없습니다.
 
-First, run the development server:
+## 실행
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm test         # 대진·진행·저장·공유 로직과 /api/og 테스트 (Vitest)
+npm run build && npm start
+BASE_URL=http://localhost:3000 node scripts/e2e-smoke.mjs   # 서버를 띄운 뒤 끝까지 돌려 보는 스모크 (playwright 필요)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+배포 시 공유 링크 미리보기가 올바른 주소를 가리키려면 `NEXT_PUBLIC_SITE_URL`(예: `https://example.com`)을 설정하세요. Vercel에서는 `VERCEL_PROJECT_PRODUCTION_URL`이 있으면 그것을 씁니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 구조
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `src/data/breads.ts` 빵 64개(시드 순). 가게·메뉴는 기사·SNS 기준이며 `status`(`verified` / `weak` 출처 하나 / `shop-only` 가게만 확인)로 확인 정도를 적어 둡니다.
+- `src/lib/` 순수 로직: `bracket`(1라운드 대진, 상위 16시드끼리·같은 가게끼리 안 만나게), `tournament`(진행 상태), `storage`(localStorage), `share`(결과 링크·공유).
+- `src/app/` 화면: `/` 시작, `/play` 진행, `/result?w=<id>&r=<id>` 결과, `/api/og` 공유 미리보기 이미지.
+- 설계·계획: 저장소 루트 `docs/superpowers/specs/2026-11-30-bread-worldcup-design.md`, `docs/superpowers/plans/2026-11-30-bread-worldcup.md`.
 
-## Learn More
+## 알아둘 점
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- 미리보기 이미지는 한글 글꼴(Google Fonts)과 이모지(CDN)를 요청 시 내려받습니다. 못 받으면 이모지 없는 이미지, 그것도 안 되면 영문 이미지로 대체됩니다.
+- 이 앱은 저장소 루트의 회계 시스템과 코드를 공유하지 않습니다. 새 저장소로 옮길 때는 `bread-worldcup/` 폴더를 통째로 복사하면 됩니다.
