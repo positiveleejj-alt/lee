@@ -41,4 +41,16 @@ describe("BREADS", () => {
     expect(getBread("b11")?.name).toBe("잠봉뵈르");
     expect(getBread("b99")).toBeUndefined();
   });
+
+  test("tags breads of the same kind so round 1 can keep them apart", () => {
+    const count = (kind: string) => BREADS.filter((b) => b.kind === kind).length;
+    expect(count("salt-bread")).toBe(7);
+    expect(count("egg-tart")).toBe(3);
+    expect(count("financier")).toBe(3);
+    expect(count("madeleine")).toBe(2);
+    expect(count("mammoth")).toBe(3);
+    expect(count("baguette")).toBe(4);
+    expect(count("bagel")).toBeGreaterThanOrEqual(6);
+    expect(count("shokupan")).toBeGreaterThanOrEqual(3);
+  });
 });

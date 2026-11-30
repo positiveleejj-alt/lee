@@ -5,14 +5,18 @@ import { useRouter } from "next/navigation";
 import { BREADS, getBread } from "@/data/breads";
 import { BreadCard } from "@/components/bread-card";
 import { resultPath } from "@/lib/share";
+import { createPickGuard } from "@/lib/pick-guard";
 import { loadState, saveState } from "@/lib/storage";
 import { isFinished, pick, progress, startTournament } from "@/lib/tournament";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export function PlayClient() {
   const hydrated = useHydrated();
+  // Cache Components는 떠난 화면을 숨겨 두고 상태를 보존한다. 새로 이동해 들어올 때(다시 하기·새로 시작)는
+  // bfcacheId가 바뀌므로 key로 Game을 새로 만들고, 뒤로/앞으로 가기에서는 진행 상태를 그대로 되살린다.
+  const { bfcacheId } = useRouter();
   return hydrated ? (
-    <Game />
+    <Game key={bfcacheId} />
   ) : (
     <p className="m-auto p-8 text-stone-600 dark:text-stone-400">빵 굽는 중…</p>
   );
@@ -24,6 +28,8 @@ function Game() {
     () => loadState() ?? startTournament(BREADS, Math.random),
   );
   const finished = isFinished(state);
+  // 더블탭·길게 누른 키로 한 번에 두 매치가 넘어가지 않게 한다.
+  const [accept] = useState(() => createPickGuard(300));
 
   useEffect(() => {
     saveState(state);
@@ -37,7 +43,9 @@ function Game() {
 
   // 렌더 시점의 매치 번호를 붙여 보내므로, 같은 카드를 연달아 눌러도 한 번만 반영된다.
   const matchIndex = state.index;
-  const choose = (id: string) => setState((prev) => pick(prev, matchIndex, id));
+  const choose = (id: string) => {
+    if (accept()) setState((prev) => pick(prev, matchIndex, id));
+  };
 
   const match = state.matches[state.index];
   const a = getBread(match.a);
@@ -46,12 +54,13 @@ function Game() {
   useEffect(() => {
     if (!a || !b || finished) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") setState((prev) => pick(prev, matchIndex, a.id));
-      if (e.key === "ArrowRight") setState((prev) => pick(prev, matchIndex, b.id));
+      if (e.repeat) return;
+      const id = e.key === "ArrowLeft" ? a.id : e.key === "ArrowRight" ? b.id : null;
+      if (id && accept()) setState((prev) => pick(prev, matchIndex, id));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [a, b, matchIndex, finished]);
+  }, [a, b, matchIndex, finished, accept]);
 
   if (!a || !b) return null;
   const p = progress(state);

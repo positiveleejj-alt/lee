@@ -1,10 +1,10 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { clearState, loadState } from "@/lib/storage";
+import { clearState, parseState, readRawState, subscribeState } from "@/lib/storage";
 import { isFinished, progress } from "@/lib/tournament";
-import { useHydrated } from "@/lib/use-hydrated";
 
 const primary =
   "rounded-full bg-amber-500 px-8 py-4 text-lg font-bold text-white shadow transition hover:bg-amber-600 active:scale-95";
@@ -13,8 +13,9 @@ const secondary =
 
 export function StartActions() {
   const router = useRouter();
-  const hydrated = useHydrated();
-  const saved = hydrated ? loadState() : null;
+  // 저장소를 구독해서, 화면이 숨겨졌다 돌아오거나(뒤로 가기) 다른 곳에서 저장이 바뀌어도 최신 상태를 보여 준다.
+  const raw = useSyncExternalStore(subscribeState, () => readRawState(), () => null);
+  const saved = parseState(raw);
   const inProgress = saved && !isFinished(saved) ? saved : null;
 
   const startNew = () => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { BREADS } from "@/data/breads";
 import { mulberry32 } from "./bracket";
-import { STORAGE_KEY, clearState, loadState, saveState } from "./storage";
+import { STORAGE_KEY, clearState, loadState, parseState, saveState } from "./storage";
 import { pick, startTournament } from "./tournament";
 
 function fakeStorage(initial: Record<string, string> = {}) {
@@ -87,5 +87,13 @@ describe("storage", () => {
     saveState(sample(), st);
     clearState(st);
     expect(loadState(st)).toBeNull();
+  });
+
+  test("parseState validates a raw string the same way loadState does", () => {
+    const s = sample();
+    expect(parseState(JSON.stringify(s))).toEqual(s);
+    expect(parseState(null)).toBeNull();
+    expect(parseState("{bad json")).toBeNull();
+    expect(parseState(JSON.stringify({ ...s, version: 0 }))).toBeNull();
   });
 });

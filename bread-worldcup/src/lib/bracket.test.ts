@@ -42,6 +42,16 @@ describe("createFirstRound", () => {
     }
   });
 
+  test("never pairs two breads of the same kind in round 1 (real data)", () => {
+    for (let s = 1; s <= 200; s++) {
+      for (const m of createFirstRound(BREADS, mulberry32(s))) {
+        const ka = getBread(m.a)!.kind;
+        const kb = getBread(m.b)!.kind;
+        if (ka && kb) expect(ka).not.toBe(kb);
+      }
+    }
+  });
+
   test("terminates when constraints cannot be met", () => {
     const breads = synthetic(() => "same");
     const matches = createFirstRound(breads, mulberry32(7));

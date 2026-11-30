@@ -33,17 +33,46 @@ function defaultStorage(): Storage | undefined {
   }
 }
 
-export function loadState(
+const CHANGE_EVENT = "bread-worldcup:change";
+
+function notifyChange(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** 같은 탭(저장·삭제)과 다른 탭(storage 이벤트)의 변경을 알려 준다. useSyncExternalStore용. */
+export function subscribeState(onChange: () => void): () => void {
+  window.addEventListener(CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+export function readRawState(
   storage: Pick<Storage, "getItem"> | undefined = defaultStorage(),
-): TournamentState | null {
+): string | null {
   try {
-    const raw = storage?.getItem(STORAGE_KEY);
-    if (!raw) return null;
+    return storage?.getItem(STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseState(raw: string | null): TournamentState | null {
+  if (!raw) return null;
+  try {
     const parsed: unknown = JSON.parse(raw);
     return isValidState(parsed) ? parsed : null;
   } catch {
     return null;
   }
+}
+
+export function loadState(
+  storage: Pick<Storage, "getItem"> | undefined = defaultStorage(),
+): TournamentState | null {
+  return parseState(readRawState(storage));
 }
 
 export function saveState(
@@ -52,6 +81,7 @@ export function saveState(
 ): void {
   try {
     storage?.setItem(STORAGE_KEY, JSON.stringify(state));
+    notifyChange();
   } catch {
     // 저장소를 못 쓰는 환경(사생활 보호 모드 등)에서는 저장 없이 계속 진행한다.
   }
@@ -62,6 +92,7 @@ export function clearState(
 ): void {
   try {
     storage?.removeItem(STORAGE_KEY);
+    notifyChange();
   } catch {
     // 위와 같음
   }

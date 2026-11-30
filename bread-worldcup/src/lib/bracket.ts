@@ -28,7 +28,9 @@ function shuffle<T>(items: readonly T[], rng: Rng): T[] {
 function isValid(pairs: [Bread, Bread][]): boolean {
   return pairs.every(
     ([x, y]) =>
-      x.shop !== y.shop && !(x.seed <= TOP_SEED_LIMIT && y.seed <= TOP_SEED_LIMIT),
+      x.shop !== y.shop &&
+      !(x.kind && x.kind === y.kind) &&
+      !(x.seed <= TOP_SEED_LIMIT && y.seed <= TOP_SEED_LIMIT),
   );
 }
 
