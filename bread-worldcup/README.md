@@ -21,6 +21,10 @@ BASE_URL=http://localhost:3000 node scripts/e2e-smoke.mjs   # 서버를 띄운 �
 - `src/app/` 화면: `/` 시작, `/play` 진행, `/result?w=<id>&r=<id>` 결과, `/api/og` 공유 미리보기 이미지.
 - 설계·계획: 저장소 루트 `docs/superpowers/specs/2026-11-30-bread-worldcup-design.md`, `docs/superpowers/plans/2026-11-30-bread-worldcup.md`.
 
+## 사진
+
+`public/breads/<id>.jpg`(예: `b11.jpg`)가 있으면 카드와 결과 화면에 사진이, 없으면 이모지가 나옵니다. id와 빵 목록은 `src/data/breads.ts`를 보세요. 사진은 가로 900px 안팎 JPEG를 권장합니다.
+
 ## 알아둘 점
 
 - 미리보기 이미지는 한글 글꼴(Google Fonts)과 이모지(CDN)를 요청 시 내려받습니다. 못 받으면 이모지 없는 이미지, 그것도 안 되면 영문 이미지로 대체됩니다.

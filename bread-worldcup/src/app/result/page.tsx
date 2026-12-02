@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { parseResult, resultPath, shareText } from "@/lib/share";
+import { BreadVisual } from "@/components/bread-visual";
 import { RestartButton, ShareButtons } from "./share-buttons";
 
 export async function generateMetadata({
@@ -65,9 +66,12 @@ async function ResultContent({
     <>
       <p className="text-lg font-bold text-amber-700 dark:text-amber-400">🏆 내 인생 빵</p>
       <div className="flex w-full flex-col items-center gap-2 rounded-3xl border-2 border-amber-300 bg-white p-8 shadow-md dark:border-amber-600 dark:bg-stone-900">
-        <span className="text-8xl" aria-hidden>
-          {winner.emoji}
-        </span>
+        <BreadVisual
+          key={winner.id}
+          bread={winner}
+          emojiClassName="text-8xl"
+          photoClassName="aspect-[4/3] w-full rounded-2xl object-cover"
+        />
         <h1 className="break-keep text-3xl font-extrabold">{winner.name}</h1>
         <p className="text-stone-600 dark:text-stone-400">
           {winner.shop} · {winner.region}
